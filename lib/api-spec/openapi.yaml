@@ -1,0 +1,368 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: players
+    description: Player leaderboard records
+  - name: accounts
+    description: Signed-in account roles
+  - name: staff
+    description: Admin-managed helper and tester roles
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /me:
+    get:
+      operationId: getCurrentAccount
+      tags: [accounts]
+      summary: Get the signed-in account role
+      responses:
+        "200":
+          description: The current account and its app role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "401":
+          description: Sign in is required
+  /staff:
+    get:
+      operationId: listStaff
+      tags: [staff]
+      summary: List helpers and testers
+      responses:
+        "200":
+          description: Staff members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffMember"
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+    put:
+      operationId: upsertStaffMember
+      tags: [staff]
+      summary: Add or change a helper or tester
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffInput"
+      responses:
+        "200":
+          description: Staff role saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        "400":
+          description: Invalid account identifier or role
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+        "404":
+          description: No account exists with that exact identifier
+  /staff/{identifier}:
+    delete:
+      operationId: removeStaffMember
+      tags: [staff]
+      summary: Remove a helper or tester role
+      parameters:
+        - name: identifier
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Staff role removed
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+        "404":
+          description: Staff member was not found
+  /players:
+    get:
+      operationId: getPlayers
+      tags: [players]
+      summary: List all player records
+      responses:
+        "200":
+          description: Player records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Player"
+    post:
+      operationId: createPlayer
+      tags: [players]
+      summary: Add a player
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerInput"
+      responses:
+        "201":
+          description: Player added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "400":
+          description: Invalid player data
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+        "409":
+          description: Player name is already in use
+  /players/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: updatePlayer
+      tags: [players]
+      summary: Edit a player profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerUpdate"
+      responses:
+        "200":
+          description: Updated player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "400":
+          description: Invalid player data
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+        "404":
+          description: Player was not found
+        "409":
+          description: Player name is already in use
+    delete:
+      operationId: deletePlayer
+      tags: [players]
+      summary: Remove a player and all of their tiers
+      responses:
+        "204":
+          description: Player removed
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+        "404":
+          description: Player was not found
+  /players/{name}/tiers:
+    put:
+      operationId: assignPlayerTier
+      tags: [players]
+      summary: Add or change a kit tier
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TierInput"
+      responses:
+        "200":
+          description: Updated player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "400":
+          description: Invalid tier data
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+        "404":
+          description: Player was not found
+  /players/{name}/tiers/{kit}:
+    delete:
+      operationId: removePlayerTier
+      tags: [players]
+      summary: Remove a kit tier
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: kit
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Kit"
+      responses:
+        "200":
+          description: Updated player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Player"
+        "401":
+          description: Sign in is required
+        "403":
+          description: Admin access is required
+        "404":
+          description: Player was not found
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    Account:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [admin, helper, tester, user]
+      required: [role]
+    StaffRole:
+      type: string
+      enum: [helper, tester]
+    StaffMember:
+      type: object
+      properties:
+        identifier:
+          type: string
+        role:
+          $ref: "#/components/schemas/StaffRole"
+      required: [identifier, role]
+    StaffInput:
+      type: object
+      properties:
+        identifier:
+          type: string
+          minLength: 1
+          maxLength: 64
+        role:
+          $ref: "#/components/schemas/StaffRole"
+      required: [identifier, role]
+    Kit:
+      type: string
+      enum: [sword, axe, mace, uhc, crystal, dsmp, spearmace]
+    Tier:
+      type: string
+      enum: [LT5, HT5, LT4, HT4, PHT4, LT3, PLT3, HT3, LT2, HT2, LT1, HT1]
+    Player:
+      type: object
+      properties:
+        name:
+          type: string
+        skinName:
+          type: ["string", "null"]
+        power:
+          type: integer
+        region:
+          type: string
+        tiers:
+          type: object
+          properties:
+            sword: { type: ["string", "null"] }
+            axe: { type: ["string", "null"] }
+            mace: { type: ["string", "null"] }
+            uhc: { type: ["string", "null"] }
+            crystal: { type: ["string", "null"] }
+            dsmp: { type: ["string", "null"] }
+            spearmace: { type: ["string", "null"] }
+      required: [name, skinName, power, region, tiers]
+    PlayerInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        skinName:
+          type: ["string", "null"]
+          maxLength: 64
+        power:
+          type: integer
+          minimum: 0
+          maximum: 100
+        region:
+          type: string
+          minLength: 1
+          maxLength: 48
+      required: [name, skinName, power, region]
+    PlayerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        skinName:
+          type: ["string", "null"]
+          maxLength: 64
+        power:
+          type: integer
+          minimum: 0
+          maximum: 100
+        region:
+          type: string
+          minLength: 1
+          maxLength: 48
+      required: [name, skinName, power, region]
+    TierInput:
+      type: object
+      properties:
+        kit:
+          $ref: "#/components/schemas/Kit"
+        tier:
+          $ref: "#/components/schemas/Tier"
+      required: [kit, tier]
+
